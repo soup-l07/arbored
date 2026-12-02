@@ -163,6 +163,18 @@ app.put('/api/organizaciones/:id', soloAdmin, ok(async (req, res) => { await q('
 // Baja lógica (la columna se llama `activa` en esta tabla)
 app.delete('/api/organizaciones/:id', soloAdmin, ok(async (req, res) => { await q('UPDATE organizaciones SET activa=0 WHERE id_organizacion=?', [req.params.id]); res.json({ ok: true }); }));
 
+// Municipios: solo el equipo administrador los registra (soloAdmin); los
+// usuarios de campaña ni siquiera ven esta sección. Un municipio nuevo
+// aparece solo en los desplegables de ejemplar, lote y organización, porque
+// se cargan desde /api/catalogos, y el código automático toma sus iniciales
+// del nombre (Corregidora → C, San Juan del Río → SJDR).
+app.get('/api/municipios', soloAdmin, ok(async (req, res) => res.json(await q('SELECT id_municipio, nombre, clave_inegi FROM municipios ORDER BY nombre'))));
+app.post('/api/municipios', soloAdmin, ok(async (req, res) => { const b = req.body;
+  if (!String(b.nombre || '').trim()) throw bad('El nombre del municipio es obligatorio.');
+  const clave = String(b.clave_inegi || '').trim() || null;
+  if (clave && clave.length !== 3) throw bad('La clave INEGI debe tener 3 caracteres.');
+  const r = await q('INSERT INTO municipios (nombre, clave_inegi) VALUES (?,?)', [b.nombre.trim(), clave]); res.status(201).json({ id: r.insertId }); }));
+
 // Usuarios: solo el equipo administrador los registra. Un usuario con organización
 // es un "usuario de campaña" (rol 2): al entrar solo ve los datos de su organización.
 // Sin organización es administrador (rol 1) y ve todo.

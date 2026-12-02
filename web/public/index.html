@@ -63,7 +63,7 @@ dialog{border:0;border-radius:20px;padding:24px;width:min(620px,95vw);background
 
 <div id="app" hidden>
 <header><div class="marca"><svg width="48" height="48" role="img" aria-label="Logo ArboRed"><use href="#logo"/></svg><div><b>ArboRed</b><small>Planta bien, crece bien</small></div></div>
- <nav><button data-v="panel" aria-current="true">Panel</button><button data-v="ejemplares">Ejemplares</button><button data-v="seguimiento">Seguimiento</button><button data-v="ciudadanos">Ciudadanos</button><button data-v="especies">Especies</button><button data-v="organizaciones">Organizaciones</button><button data-v="usuarios">Usuarios</button></nav>
+ <nav><button data-v="panel" aria-current="true">Panel</button><button data-v="ejemplares">Ejemplares</button><button data-v="seguimiento">Seguimiento</button><button data-v="ciudadanos">Ciudadanos</button><button data-v="especies">Especies</button><button data-v="organizaciones">Organizaciones</button><button data-v="usuarios">Usuarios</button><button data-v="municipios">Municipios</button></nav>
  <div class="usuario"><span id="quien"></span><button id="salir">Salir</button></div></header>
 <main id="vista"></main></div>
 <dialog id="dlg"><h2 id="dlgT"></h2><div id="dlgC"></div></dialog>
@@ -72,6 +72,12 @@ dialog{border:0;border-radius:20px;padding:24px;width:min(620px,95vw);background
 const $=s=>document.querySelector(s);let cat={},cache=[],vistaActual='panel',SESION={};
 const COL={Sano:'#4CAF50',Enfermo:'#E9A825',Muerto:'#B3402F'};
 const L={tipo:{arbol:'Árbol',arbusto:'Arbusto',cactacea:'Cactácea',hierba:'Hierba',trepadora:'Trepadora',otro:'Otro'},riego:{diario:'Riego diario',cada_2_3_dias:'Cada 2 o 3 días',semanal:'Semanal',ocasional:'Ocasional',nunca:'Sin riego'},sol:{sol_directo:'Sol directo',sombra_parcial:'Sombra parcial',sombra:'Sombra'},forma:{suelo:'En suelo',maceta:'En maceta',otro:'Otra forma'},etapa:{plantula:'Plántula',juvenil:'Juvenil',adulto:'Adulto'}};
+// Catálogo oficial de los 18 municipios de Querétaro con su clave INEGI.
+// Fuentes: INEGI, Perfil Sociodemográfico de Querétaro 2005; Anuario Estadístico
+// Querétaro 2006; catálogo INEGI vigente a octubre 2026. La clave es un código
+// oficial y no se inventa: se toma de este catálogo (El Marqués es 011, CVEGEO
+// 22011; la 009 es Jalpan de Serra).
+const MUNICIPIOS_QRO=[['001','Amealco de Bonfil'],['002','Pinal de Amoles'],['003','Arroyo Seco'],['004','Cadereyta de Montes'],['005','Colón'],['006','Corregidora'],['007','Ezequiel Montes'],['008','Huimilpan'],['009','Jalpan de Serra'],['010','Landa de Matamoros'],['011','El Marqués'],['012','Pedro Escobedo'],['013','Peñamiller'],['014','Querétaro'],['015','San Joaquín'],['016','San Juan del Río'],['017','Tequisquiapan'],['018','Tolimán']];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hoy=()=>new Date().toISOString().slice(0,10),ob=o=>Object.entries(o);
 async function api(u,m='GET',b){const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});const d=await r.json().catch(()=>({}));
@@ -88,12 +94,12 @@ function form(titulo,campos,v,guardar,txt='Guardar',nota=''){$('#dlgT').textCont
   const fl=e.target.querySelector('input[type=file]');try{if(fl&&fl.files[0])b.foto=await leerFoto(fl.files[0])}catch(er){return aviso(er.message,1)}
   if(await guardar(b))dlg.close()};dlg.showModal()}
 function mostrarLogin(){$('#app').hidden=true;$('#login').hidden=false}
-async function entrar(d){SESION=d;$('#login').hidden=true;$('#app').hidden=false;$('#quien').textContent=d.nombre+(d.orgNombre?' · '+d.orgNombre:'');document.querySelectorAll('nav button').forEach(b=>{b.hidden=!!d.org&&['organizaciones','usuarios'].includes(b.dataset.v)});await recat();ir('panel')}
+async function entrar(d){SESION=d;$('#login').hidden=true;$('#app').hidden=false;$('#quien').textContent=d.nombre+(d.orgNombre?' · '+d.orgNombre:'');document.querySelectorAll('nav button').forEach(b=>{b.hidden=!!d.org&&['organizaciones','usuarios','municipios'].includes(b.dataset.v)});await recat();ir('panel')}
 const recat=async()=>cat=await api('/api/catalogos');
 $('#frmLogin').onsubmit=async e=>{e.preventDefault();$('#errLogin').textContent='';try{const d=await api('/api/login','POST',{correo:$('#correo').value,password:$('#pass').value});$('#pass').value='';entrar(d)}catch(er){$('#errLogin').textContent=er.message}};
 $('#salir').onclick=async()=>{await api('/api/logout','POST');mostrarLogin()};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>ir(b.dataset.v));
-const VISTAS={panel:()=>panel(),ejemplares:()=>ejemplares(),seguimiento:()=>seguimiento(),ciudadanos:()=>ciudadanos(),especies:()=>especies(),organizaciones:()=>organizaciones(),usuarios:()=>usuarios()};
+const VISTAS={panel:()=>panel(),ejemplares:()=>ejemplares(),seguimiento:()=>seguimiento(),ciudadanos:()=>ciudadanos(),especies:()=>especies(),organizaciones:()=>organizaciones(),usuarios:()=>usuarios(),municipios:()=>municipios()};
 function ir(v){vistaActual=v;document.querySelectorAll('nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.v===v));window.scrollTo(0,0);VISTAS[v]().catch(e=>aviso(e.message,1))}
 const refrescar=()=>VISTAS[vistaActual]();
 function animar(el,n,dec=0){const t0=performance.now();(function p(t){const k=Math.min(1,(t-t0)/900);el.textContent=(n*(1-Math.pow(1-k,3))).toLocaleString('es-MX',{maximumFractionDigits:dec,minimumFractionDigits:dec});if(k<1)requestAnimationFrame(p)})(t0)}
@@ -193,6 +199,23 @@ async function organizaciones(){const l=await api('/api/organizaciones');cache=l
  $('#nuevo').onclick=()=>f();
  v.querySelector('tbody').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=cache.find(z=>z.id_organizacion==b.dataset.id);
   if(b.dataset.a==='edit')f(x);if(b.dataset.a==='del'&&confirm(`¿Dar de baja ${x.nombre}? Seguirá en la base de datos pero ya no aparecerá en la página.`))tryA(async()=>{await api('/api/organizaciones/'+x.id_organizacion,'DELETE');await organizaciones()},'Organización dada de baja')}}
+async function municipios(){const l=await api('/api/municipios');cache=l;const v=$('#vista');
+ v.innerHTML=`<h2>Municipios</h2><p>Los municipios donde trabajan las campañas. Al agregar uno de Querétaro, su clave INEGI se llena sola; si es de otro estado, se escribe a mano. Un municipio nuevo aparece solo en los formularios de ejemplar, lote y organización, y el código automático de los ejemplares usa sus iniciales (por ejemplo, Corregidora → C, San Juan del Río → SJDR).</p><div class="tools"><button class="btn" id="nuevo">Agregar municipio</button></div><div class="card"><table><thead><tr><th>Municipio</th><th>Clave INEGI</th></tr></thead><tbody>${l.length?l.map(m=>`<tr><td>${esc(m.nombre)}</td><td>${esc(m.clave_inegi||'Sin clave')}</td></tr>`).join(''):'<tr><td colspan="2" class="vacio">Aún no hay municipios registrados.</td></tr>'}</tbody></table></div>`;
+ // Al elegir un municipio de Querétaro, nombre y clave se llenan solos y quedan
+ // de solo lectura (la clave es un código oficial, no se inventa). "Otro
+ // municipio" deja los campos libres para escribirlos a mano.
+ const f=()=>{form('Agregar municipio',[
+  {n:'catalogo',l:'Municipio de Querétaro',t:'select',full:1,o:op(MUNICIPIOS_QRO.map(([c,n])=>[c,`${c} · ${n}`]),'','Elige un municipio…')+'<option value="OTRO">Otro municipio (fuera de Querétaro)</option>'},
+  {n:'nombre',l:'Nombre del municipio',req:1,max:80},
+  {n:'clave_inegi',l:'Clave INEGI (se llena sola al elegir un municipio de Querétaro)',max:3}],
+  {},b=>{delete b.catalogo;return tryA(async()=>{await api('/api/municipios','POST',b);await recat();await municipios()},'Municipio agregado')},
+  'Agregar municipio','La clave INEGI es un código oficial: al elegir un municipio de Querétaro se llena sola. Si el municipio es de otro estado, elige "Otro municipio" y escribe el nombre y su clave de 3 dígitos a mano.');
+  const sel=$('#f_catalogo'),nom=$('#f_nombre'),cla=$('#f_clave_inegi');
+  const fija=ro=>{nom.readOnly=ro;cla.readOnly=ro;nom.style.background=ro?'#F6F1E7':'';cla.style.background=ro?'#F6F1E7':''};
+  sel.onchange=()=>{const m=MUNICIPIOS_QRO.find(([c])=>c===sel.value);
+   if(m){nom.value=m[1];cla.value=m[0];fija(true)}
+   else{nom.value='';cla.value='';fija(false);if(sel.value==='OTRO')nom.focus()}}};
+ $('#nuevo').onclick=()=>f()}
 async function usuarios(){const l=await api('/api/usuarios');cache=l;const v=$('#vista');
  v.innerHTML=`<h2>Usuarios</h2><p>Solo el equipo administrador registra usuarios. Si el usuario pertenece a una organización, al entrar solo verá los datos de esa organización; sin organización es administrador y ve todo.</p><div class="tools"><button class="btn" id="nuevo">Registrar usuario</button></div><div class="card"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Organización</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${l.length?l.map(u=>`<tr style="${u.activo?'':'opacity:.55'}"><td>${esc(u.nombre)} ${esc(u.apellidos)}</td><td>${esc(u.correo)}</td><td>${esc(u.rol)}</td><td>${esc(u.organizacion||'— (administrador)')}</td><td>${u.activo?'Activo':'Baja'}</td><td><button class="btn sec" data-a="edit" data-id="${u.id_usuario}">Editar</button><button class="btn sec" data-a="baja" data-id="${u.id_usuario}">${u.activo?'Dar de baja':'Reactivar'}</button></td></tr>`).join(''):'<tr><td colspan="6" class="vacio">Aún no hay usuarios registrados.</td></tr>'}</tbody></table></div>`;
  const f=(x)=>form(x?'Editar usuario':'Registrar usuario',[{n:'nombre',l:'Nombre(s)',req:1},{n:'apellidos',l:'Apellidos',req:1},{n:'correo',l:'Correo',t:'email',req:1},{n:'password',l:x?'Nueva contraseña (vacía para no cambiarla)':'Contraseña',t:'password',req:x?0:1},{n:'id_organizacion',l:'Organización (vacío = administrador, ve todo)',t:'select',o:op(cat.organizaciones.map(o=>[o.id_organizacion,o.nombre]),x&&x.id_organizacion,'Sin organización (administrador)')}],x||{},b=>tryA(async()=>{x?await api('/api/usuarios/'+x.id_usuario,'PUT',b):await api('/api/usuarios','POST',b);await usuarios()},x?'Usuario actualizado':'Usuario registrado'));
